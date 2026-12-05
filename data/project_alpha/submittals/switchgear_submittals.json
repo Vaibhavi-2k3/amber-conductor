@@ -1,0 +1,85 @@
+[
+  {
+    "submittal_doc_id": "SUBMIT-APEX-262300",
+    "package_id": "PKG-26-01",
+    "vendor_id": "VEND-APEX",
+    "vendor_name": "Apex Power Systems",
+    "pages": [
+      {
+        "page": 1,
+        "section": "Electrical Ratings Summary",
+        "specs": {
+          "voltage": "480Y/277V, 3-Phase, 4-Wire, 60Hz",
+          "main_bus_amps": 4000,
+          "bus_material": "Silver-Plated Copper",
+          "sccr_ka": 65,
+          "ul_standard": "UL 1558"
+        },
+        "excerpt": "System Voltage: 480Y/277V 4000A Silver-Plated Copper Bus, UL 1558. Short-Circuit Withstand Rating (SCCR): 65 kA RMS Symmetrical."
+      },
+      {
+        "page": 4,
+        "section": "Mechanical, Seismic & Testing",
+        "specs": {
+          "seismic_included": false,
+          "witnessed_fat_included": false,
+          "incoterms": "FOB Factory"
+        },
+        "excerpt": "Seismic SDC-D kit optional (+addon). Standard factory routine test only; witnessed FAT excluded. Shipment FOB Pune."
+      }
+    ]
+  },
+  {
+    "submittal_doc_id": "SUBMIT-VOLT-262300",
+    "package_id": "PKG-26-01",
+    "vendor_id": "VEND-VOLTGRID",
+    "vendor_name": "VoltGrid Engineering",
+    "pages": [
+      {
+        "page": 2,
+        "section": "Electrical Ratings Summary",
+        "specs": {
+          "voltage": "480Y/277V, 3-Phase, 4-Wire, 60Hz",
+          "main_bus_amps": 4000,
+          "bus_material": "Silver-Plated Copper",
+          "sccr_ka": 100,
+          "ul_standard": "UL 1558"
+        },
+        "excerpt": "Rated 480Y/277V, 4000A Silver-Plated Copper Bus, UL 1558 Listed. Tested 100 kA RMS Symmetrical SCCR."
+      },
+      {
+        "page": 7,
+        "section": "Seismic, Testing & Delivery",
+        "specs": {
+          "seismic_included": true,
+          "witnessed_fat_included": false,
+          "incoterms": "DDP Jobsite (Navi Mumbai)"
+        },
+        "excerpt": "Includes IBC SDC-D seismic anchor kit. Delivered DDP Navi Mumbai Gate B. Witnessed FAT available as optional line item."
+      }
+    ]
+  },
+  {
+    "submittal_doc_id": "SUBMIT-MERI-262300",
+    "package_id": "PKG-26-01",
+    "vendor_id": "VEND-MERIDIAN",
+    "vendor_name": "Meridian Switchgear Ltd",
+    "pages": [
+      {
+        "page": 1,
+        "section": "Compliance Certificate",
+        "specs": {
+          "voltage": "480Y/277V, 3-Phase, 4-Wire, 60Hz",
+          "main_bus_amps": 4000,
+          "bus_material": "Silver-Plated Copper",
+          "sccr_ka": 100,
+          "ul_standard": "UL 1558",
+          "seismic_included": true,
+          "witnessed_fat_included": true,
+          "incoterms": "DDP Jobsite (Navi Mumbai)"
+        },
+        "excerpt": "Full compliance: 480Y/277V 4000A Copper UL 1558, 100 kA SCCR, SDC-D seismic bracing, 3-day witnessed FAT, and DDP delivery included."
+      }
+    ]
+  }
+]

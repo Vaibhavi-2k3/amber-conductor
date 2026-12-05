@@ -1,0 +1,62 @@
+[
+  {
+    "submittal_id": "SUB-23-009",
+    "title": "CRAH Cooling Units (Hall B) — Shop Drawings & Weight Loads",
+    "discipline": "Mechanical (Div 23)",
+    "vendor_id": "VEND-THERMOCOOL",
+    "vendor_name": "ThermoCool Systems",
+    "vendor_email": "submittals@thermocool.example.com",
+    "due_date": "2026-11-25",
+    "status": "OVERDUE",
+    "linked_activity_id": "ACT-3020",
+    "notes": "Required prior to Hall B housekeeping pad pour."
+  },
+  {
+    "submittal_id": "SUB-26-014",
+    "title": "UPS Lithium Battery Rack — Seismic Calculations",
+    "discipline": "Electrical (Div 26)",
+    "vendor_id": "VEND-VOLTGRID",
+    "vendor_name": "VoltGrid Engineering",
+    "vendor_email": "tenders@voltgrid.example.com",
+    "due_date": "2026-11-22",
+    "status": "OVERDUE",
+    "linked_activity_id": "ACT-3050",
+    "notes": "Structural engineer cannot release battery room slab anchors without PE-stamped calcs."
+  },
+  {
+    "submittal_id": "SUB-21-004",
+    "title": "Pre-Action Sprinkler Valve Assembly — Cutsheet",
+    "discipline": "Fire Protection (Div 21)",
+    "vendor_id": "VEND-SAFEFLOW",
+    "vendor_name": "SafeFlow Fire Systems",
+    "vendor_email": "docs@safeflow.example.com",
+    "due_date": "2026-11-27",
+    "status": "OVERDUE",
+    "linked_activity_id": "ACT-4100",
+    "notes": "Standard UL/FM valve package."
+  },
+  {
+    "submittal_id": "SUB-26-019",
+    "title": "Busway Tap-Off Box Schedule",
+    "discipline": "Electrical (Div 26)",
+    "vendor_id": "VEND-APEX",
+    "vendor_name": "Apex Power Systems",
+    "vendor_email": "quotes@apexpower.example.com",
+    "due_date": "2026-12-03",
+    "status": "OVERDUE_UNDER_7D",
+    "linked_activity_id": "ACT-3080",
+    "notes": "Only 3 days overdue as of 2026-12-06."
+  },
+  {
+    "submittal_id": "SUB-26-002",
+    "title": "MV Transformer Pad & Grounding Grid",
+    "discipline": "Electrical (Div 26)",
+    "vendor_id": "VEND-MERIDIAN",
+    "vendor_name": "Meridian Switchgear Ltd",
+    "vendor_email": "bids@meridiansg.example.com",
+    "due_date": "2026-11-18",
+    "status": "APPROVED",
+    "linked_activity_id": "ACT-2010",
+    "notes": "Approved Rev 1."
+  }
+]

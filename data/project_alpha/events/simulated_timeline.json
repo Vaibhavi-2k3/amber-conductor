@@ -1,0 +1,37 @@
+[
+  {
+    "day": 2,
+    "event_type": "VENDOR_EMAIL_REPLY",
+    "source": "tenders@voltgrid.example.com",
+    "package_id": "PKG-26-01",
+    "summary": "VoltGrid Engineering confirms $14,000 FAT witness test adder (total $832,000 DDP) and holds factory slot through 2026-12-18.",
+    "payload": {
+      "vendor_id": "VEND-VOLTGRID",
+      "revised_total_usd": 832000,
+      "fat_included": true,
+      "slot_hold_until": "2026-12-18"
+    }
+  },
+  {
+    "day": 4,
+    "event_type": "TOOL_OUTAGE_SIMULATION",
+    "source": "erp_po_gateway",
+    "package_id": "PKG-26-01",
+    "summary": "Transient 503 outage on ERP PO gateway on first attempt; recovers on retry.",
+    "payload": {
+      "fail_first_attempt": true
+    }
+  },
+  {
+    "day": 5,
+    "event_type": "SUBMITTAL_VENDOR_REPLY",
+    "source": "docs@safeflow.example.com",
+    "submittal_id": "SUB-21-004",
+    "summary": "SafeFlow uploaded signed cutsheet Rev 2 for Pre-Action Sprinkler Valve Assembly.",
+    "payload": {
+      "submittal_id": "SUB-21-004",
+      "new_status": "SUBMITTED_FOR_REVIEW",
+      "received_date": "2026-12-10"
+    }
+  }
+]

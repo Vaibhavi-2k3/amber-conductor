@@ -1,0 +1,16 @@
+[
+  {
+    "email_id": "MSG-1001",
+    "date": "2026-11-30",
+    "from": "bids@meridiansg.example.com",
+    "subject": "Re: PKG-26-01 480V Switchgear RFP — Meridian Bid",
+    "body": "Attached is our turnkey bid for $845,000 DDP Mumbai. Note breaker lead times have stretched to 22 weeks."
+  },
+  {
+    "email_id": "MSG-1002",
+    "date": "2026-12-02",
+    "from": "submittals@thermocool.example.com",
+    "subject": "Re: SUB-23-009 CRAH Shop Drawings",
+    "body": "Our engineering team is still waiting on seismic curb bolt data; expected submission next week."
+  }
+]

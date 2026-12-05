@@ -1,0 +1,17 @@
+{
+  "name": "amber-conductor",
+  "version": "1.0.0",
+  "description": "Amber Conductor: Durable construction procurement and operations orchestrator (Kaya AI Grand Challenge Track 01)",
+  "type": "module",
+  "scripts": {
+    "mcp": "node src/mcp/conductor-server.ts",
+    "ui": "node src/ui/server.ts",
+    "demo:switchgear": "node src/scripts/demo-switchgear.ts",
+    "demo:submittals": "node src/scripts/demo-submittals.ts",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.25.0"
+  }
+}

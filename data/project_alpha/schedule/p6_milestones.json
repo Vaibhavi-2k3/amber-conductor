@@ -1,0 +1,52 @@
+{
+  "project_id": "PROJ-ALPHA-DC",
+  "project_name": "Project Alpha — 40MW Data Center Hall B",
+  "reference_date": "2026-12-06",
+  "activities": [
+    {
+      "activity_id": "ACT-3010",
+      "name": "480V Switchgear On-Site Delivery & Rigging (PKG-26-01)",
+      "package_id": "PKG-26-01",
+      "required_date": "2027-03-15",
+      "late_finish_date": "2027-03-20",
+      "total_float_days": 5,
+      "is_critical": true
+    },
+    {
+      "activity_id": "ACT-3020",
+      "name": "Hall B CRAH Housekeeping Pads Pour",
+      "package_id": "PKG-23-02",
+      "required_date": "2026-12-14",
+      "late_finish_date": "2026-12-14",
+      "total_float_days": 0,
+      "is_critical": true
+    },
+    {
+      "activity_id": "ACT-3050",
+      "name": "UPS Battery Room Structural Anchor Release",
+      "package_id": "PKG-26-04",
+      "required_date": "2026-12-18",
+      "late_finish_date": "2026-12-21",
+      "total_float_days": 3,
+      "is_critical": true
+    },
+    {
+      "activity_id": "ACT-4100",
+      "name": "Fire Protection Riser Rough-In",
+      "package_id": "PKG-21-01",
+      "required_date": "2027-01-12",
+      "late_finish_date": "2027-02-09",
+      "total_float_days": 28,
+      "is_critical": false
+    },
+    {
+      "activity_id": "ACT-3080",
+      "name": "White-Space Busway Rough-In",
+      "package_id": "PKG-26-07",
+      "required_date": "2027-01-25",
+      "late_finish_date": "2027-02-04",
+      "total_float_days": 10,
+      "is_critical": false
+    }
+  ]
+}

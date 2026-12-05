@@ -1,0 +1,63 @@
+[
+  {
+    "bid_id": "BID-APEX-01",
+    "package_id": "PKG-26-01",
+    "vendor_id": "VEND-APEX",
+    "vendor_name": "Apex Power Systems",
+    "vendor_email": "quotes@apexpower.example.com",
+    "submitted_date": "2026-11-28",
+    "base_price_usd": 765000,
+    "incoterms": "FOB Factory (Pune)",
+    "quoted_lead_time_weeks": 14,
+    "projected_delivery_date": "2027-03-01",
+    "line_items": [
+      { "item": "480V 4000A Main-Tie-Main Switchgear Lineup", "qty": 1, "price_usd": 720000 },
+      { "item": "Drawout Power Breakers & Metering", "qty": 1, "price_usd": 45000 }
+    ],
+    "exclusions": [
+      { "clause": "Excl. 1.4", "text": "Excludes IBC Seismic Design Category D mounting and bracing kit." },
+      { "clause": "Excl. 2.1", "text": "Excludes witnessed Factory Acceptance Test (FAT) setup and engineering support." },
+      { "clause": "Excl. 3.2", "text": "Freight, transit insurance, and site delivery excluded (quoted FOB Factory)." }
+    ],
+    "notes": "Pricing valid for 14 days; copper surcharge adjustment applies at time of slot booking."
+  },
+  {
+    "bid_id": "BID-VOLT-02",
+    "package_id": "PKG-26-01",
+    "vendor_id": "VEND-VOLTGRID",
+    "vendor_name": "VoltGrid Engineering",
+    "vendor_email": "tenders@voltgrid.example.com",
+    "submitted_date": "2026-11-29",
+    "base_price_usd": 818000,
+    "incoterms": "DDP Jobsite (Navi Mumbai)",
+    "quoted_lead_time_weeks": 15,
+    "projected_delivery_date": "2027-03-08",
+    "line_items": [
+      { "item": "480V 4000A UL 1558 Copper-Bus Switchgear", "qty": 1, "price_usd": 772000 },
+      { "item": "Seismic Zone III/SDC-D Certified Bracing Kit", "qty": 1, "price_usd": 18000 },
+      { "item": "DDP Freight & Transit Insurance to Site Gate B", "qty": 1, "price_usd": 28000 }
+    ],
+    "exclusions": [
+      { "clause": "Excl. 4.1", "text": "Excludes 3-day witnessed FAT test bay charges and owner inspector logistics." }
+    ],
+    "notes": "Factory slot reserved pending PO receipt by 2026-12-18."
+  },
+  {
+    "bid_id": "BID-MERI-03",
+    "package_id": "PKG-26-01",
+    "vendor_id": "VEND-MERIDIAN",
+    "vendor_name": "Meridian Switchgear Ltd",
+    "vendor_email": "bids@meridiansg.example.com",
+    "submitted_date": "2026-11-30",
+    "base_price_usd": 845000,
+    "incoterms": "DDP Jobsite (Navi Mumbai)",
+    "quoted_lead_time_weeks": 22,
+    "projected_delivery_date": "2027-04-28",
+    "line_items": [
+      { "item": "480V 4000A UL 1558 Switchgear Turnkey", "qty": 1, "price_usd": 792000 },
+      { "item": "Seismic Bracing + Witnessed FAT + DDP Freight", "qty": 1, "price_usd": 53000 }
+    ],
+    "exclusions": [],
+    "notes": "Standard manufacturing lead time 22 weeks due to breaker sub-tier backlog."
+  }
+]
