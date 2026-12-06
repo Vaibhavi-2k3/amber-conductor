@@ -2,16 +2,18 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { loadProjectData } from "../data/project-loader.ts";
+import { loadProjectData, type VendorSubmittal } from "../data/project-loader.ts";
 import type { Citation, SpecialistEnvelope } from "../core/types.ts";
 
 export function evaluateSpecCompliance(input: {
   package_id: string;
   fat_confirmed_vendors?: string[];
+  custom_submittals?: VendorSubmittal[];
 }): SpecialistEnvelope {
   const t0 = Date.now();
   const data = loadProjectData();
-  const submittals = data.switchgearSubmittals.filter((s) => s.package_id === input.package_id);
+  const allSubmittals = [...data.switchgearSubmittals, ...(input.custom_submittals ?? [])];
+  const submittals = allSubmittals.filter((s) => s.package_id === input.package_id);
   const citations: Citation[] = [
     {
       source: "data/project_alpha/specs/div26_480v_switchgear_spec.md",
@@ -142,6 +144,7 @@ export function registerSpecComplianceTools(server: McpServer): void {
     {
       package_id: z.string().describe("Procurement package ID, e.g. PKG-26-01"),
       fat_confirmed_vendors: z.array(z.string()).optional(),
+      custom_submittals: z.array(z.any()).optional(),
     },
     async (args) => {
       const result = evaluateSpecCompliance(args);

@@ -275,6 +275,123 @@ test("Amber HTTP server enforces session auth, registration, RBAC on approvals, 
     assert.equal(logoutRes.status, 200);
     const afterLogout = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: pmCookie } });
     assert.equal(afterLogout.status, 401);
+
+    // 6. Vendor role can submit a quote update via Vendor Portal, but cannot reset or approve POs
+    const vendLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "tenders@voltgrid.example.com",
+        password: "AmberVend#2026",
+      }),
+    });
+    assert.equal(vendLogin.status, 200);
+    const vendCookie = vendLogin.headers.get("set-cookie")!.split(";")[0];
+
+    const job2Res = await fetch(`${baseUrl}/api/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: vendCookie },
+      body: JSON.stringify({
+        goal: "Get the 480 V switchgear package for Project Alpha ordered by 2027-03-15 within budget $850,000",
+      }),
+    });
+    const job2 = await job2Res.json();
+
+    const vendReset = await fetch(`${baseUrl}/api/reset`, {
+      method: "POST",
+      headers: { Cookie: vendCookie },
+    });
+    assert.equal(vendReset.status, 403);
+
+    const vendReply = await fetch(`${baseUrl}/api/jobs/${job2.job.id}/vendor-reply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: vendCookie },
+      body: JSON.stringify({
+        kind: "quote",
+        vendor_id: "VEND-VOLTGRID",
+        revised_total_usd: 832000,
+        fat_included: true,
+        note: "Confirmed $832k firm DDP + FAT",
+      }),
+    });
+    assert.equal(vendReply.status, 200);
+    const updatedJob2 = await vendReply.json();
+    const synthStep = updatedJob2.steps.find((s: { tool: string }) => s.tool === "tool:synthesize_procurement_award");
+    assert.equal(JSON.parse(synthStep.output_json).confidence, 0.95);
+
+    // 7. PM can import a custom vendor bid, re-evaluate, and export CSV + PO memo
+    const importRes = await fetch(`${baseUrl}/api/workspace/bids`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: pmCookie },
+      body: JSON.stringify({
+        vendor_name: "Schneider Partner Switchgear",
+        vendor_email: "bids@schneiderpartner.example.com",
+        base_price_usd: 790000,
+        sccr_ka: 100,
+        projected_delivery_date: "2027-03-01",
+        quoted_lead_time_weeks: 13,
+        incoterms: "DDP Jobsite (Navi Mumbai)",
+        seismic_included: true,
+        witnessed_fat_included: true,
+        exclusions: [],
+      }),
+    });
+    // pmCookie was logged out above; sign in again first
+    assert.equal(importRes.status, 401);
+
+    const pmLogin2 = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "pm@project-alpha.example.com",
+        password: "AmberPM#2026",
+      }),
+    });
+    const pmCookie2 = pmLogin2.headers.get("set-cookie")!.split(";")[0];
+
+    const importOk = await fetch(`${baseUrl}/api/workspace/bids`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: pmCookie2 },
+      body: JSON.stringify({
+        vendor_name: "Schneider Partner Switchgear",
+        vendor_email: "bids@schneiderpartner.example.com",
+        base_price_usd: 790000,
+        sccr_ka: 100,
+        projected_delivery_date: "2027-03-01",
+        quoted_lead_time_weeks: 13,
+        incoterms: "DDP Jobsite (Navi Mumbai)",
+        seismic_included: true,
+        witnessed_fat_included: true,
+        exclusions: [],
+      }),
+    });
+    assert.equal(importOk.status, 201);
+
+    const job3Res = await fetch(`${baseUrl}/api/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: pmCookie2 },
+      body: JSON.stringify({
+        goal: "Get the 480 V switchgear package for Project Alpha ordered by 2027-03-15 within budget $850,000",
+      }),
+    });
+    const job3 = await job3Res.json();
+    assert.ok(job3.outbox[0].target.includes("Schneider Partner Switchgear"));
+
+    const csvRes = await fetch(`${baseUrl}/api/jobs/${job3.job.id}/export/bid-sheet.csv`, {
+      headers: { Cookie: pmCookie2 },
+    });
+    assert.equal(csvRes.status, 200);
+    const csvText = await csvRes.text();
+    assert.ok(csvText.includes("Schneider Partner Switchgear"));
+    assert.ok(csvText.includes("RECOMMENDED"));
+
+    const poRes = await fetch(`${baseUrl}/api/jobs/${job3.job.id}/export/po.txt`, {
+      headers: { Cookie: pmCookie2 },
+    });
+    assert.equal(poRes.status, 200);
+    const poText = await poRes.text();
+    assert.ok(poText.includes("PROCUREMENT AWARD & PURCHASE ORDER MEMO"));
+    assert.ok(poText.includes("$790,000 USD"));
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

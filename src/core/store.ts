@@ -13,11 +13,43 @@ import type {
   StepStatus,
 } from "./types.ts";
 
+export interface CustomBidRecord {
+  bid_id: string;
+  package_id: string;
+  vendor_id: string;
+  vendor_name: string;
+  vendor_email: string;
+  base_price_usd: number;
+  incoterms: string;
+  quoted_lead_time_weeks: number;
+  projected_delivery_date: string;
+  sccr_ka: number;
+  seismic_included: boolean;
+  witnessed_fat_included: boolean;
+  exclusions: Array<{ clause: string; text: string }>;
+  notes: string;
+  created_at: string;
+}
+
+export interface CustomSubmittalRecord {
+  submittal_id: string;
+  title: string;
+  discipline: string;
+  vendor_id: string;
+  vendor_name: string;
+  vendor_email: string;
+  due_date: string;
+  status: string;
+  linked_activity_id: string;
+  notes: string;
+  created_at: string;
+}
+
 export interface UserRecord {
   id: number;
   email: string;
   name: string;
-  role: "pm" | "procurement" | "engineer";
+  role: "pm" | "procurement" | "engineer" | "vendor";
   created_at: string;
 }
 
@@ -146,17 +178,46 @@ export class DurableStore {
         expires_at TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS custom_bids (
+        bid_id TEXT PRIMARY KEY,
+        package_id TEXT NOT NULL,
+        vendor_id TEXT NOT NULL,
+        vendor_name TEXT NOT NULL,
+        vendor_email TEXT NOT NULL,
+        base_price_usd REAL NOT NULL,
+        incoterms TEXT NOT NULL,
+        quoted_lead_time_weeks INTEGER NOT NULL,
+        projected_delivery_date TEXT NOT NULL,
+        sccr_ka INTEGER NOT NULL,
+        seismic_included INTEGER NOT NULL,
+        witnessed_fat_included INTEGER NOT NULL,
+        exclusions_json TEXT NOT NULL,
+        notes TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS custom_submittals (
+        submittal_id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        discipline TEXT NOT NULL,
+        vendor_id TEXT NOT NULL,
+        vendor_name TEXT NOT NULL,
+        vendor_email TEXT NOT NULL,
+        due_date TEXT NOT NULL,
+        status TEXT NOT NULL,
+        linked_activity_id TEXT NOT NULL,
+        notes TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
     `);
     this.seedDefaultUsers();
   }
 
   private seedDefaultUsers(): void {
-    const countRow = this.db.prepare(`SELECT COUNT(*) as cnt FROM users`).get() as { cnt: number };
-    if (countRow.cnt > 0) return;
-
     const ts = this.now();
     const insert = this.db.prepare(
-      `INSERT INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?)`
+      `INSERT OR IGNORE INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?)`
     );
     insert.run(
       "pm@project-alpha.example.com",
@@ -170,6 +231,13 @@ export class DurableStore {
       "Rohan Kapoor",
       "engineer",
       hashPassword("AmberEng#2026"),
+      ts
+    );
+    insert.run(
+      "tenders@voltgrid.example.com",
+      "VoltGrid Tenders",
+      "vendor",
+      hashPassword("AmberVend#2026"),
       ts
     );
   }
@@ -524,7 +592,7 @@ export class DurableStore {
     email: string;
     name: string;
     password: string;
-    role: "pm" | "procurement" | "engineer";
+    role: "pm" | "procurement" | "engineer" | "vendor";
   }): UserRecord {
     const normalizedEmail = input.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -617,7 +685,162 @@ export class DurableStore {
       DELETE FROM audit_log;
       DELETE FROM submittal_overrides;
       DELETE FROM transient_failures;
+      DELETE FROM custom_bids;
+      DELETE FROM custom_submittals;
     `);
+  }
+
+  public addCustomBid(input: {
+    package_id?: string;
+    vendor_name: string;
+    vendor_email: string;
+    base_price_usd: number;
+    incoterms: string;
+    quoted_lead_time_weeks: number;
+    projected_delivery_date: string;
+    sccr_ka: number;
+    seismic_included: boolean;
+    witnessed_fat_included: boolean;
+    exclusions?: Array<{ clause: string; text: string }>;
+    notes?: string;
+  }): CustomBidRecord {
+    const slug = input.vendor_name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 14) || "VENDOR";
+    const suffix = crypto.randomBytes(2).toString("hex").toUpperCase();
+    const bid_id = `BID-${slug}-${suffix}`;
+    const vendor_id = `VEND-${slug}-${suffix}`;
+    const package_id = input.package_id || "PKG-26-01";
+    const exclusions = input.exclusions ?? [];
+    const notes = input.notes ?? "Imported vendor quote";
+    const ts = this.now();
+
+    this.db
+      .prepare(
+        `INSERT INTO custom_bids
+         (bid_id, package_id, vendor_id, vendor_name, vendor_email, base_price_usd, incoterms, quoted_lead_time_weeks, projected_delivery_date, sccr_ka, seismic_included, witnessed_fat_included, exclusions_json, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        bid_id,
+        package_id,
+        vendor_id,
+        input.vendor_name.trim(),
+        input.vendor_email.trim(),
+        input.base_price_usd,
+        input.incoterms.trim(),
+        input.quoted_lead_time_weeks,
+        input.projected_delivery_date.trim(),
+        input.sccr_ka,
+        input.seismic_included ? 1 : 0,
+        input.witnessed_fat_included ? 1 : 0,
+        JSON.stringify(exclusions),
+        notes,
+        ts
+      );
+
+    return {
+      bid_id,
+      package_id,
+      vendor_id,
+      vendor_name: input.vendor_name.trim(),
+      vendor_email: input.vendor_email.trim(),
+      base_price_usd: input.base_price_usd,
+      incoterms: input.incoterms.trim(),
+      quoted_lead_time_weeks: input.quoted_lead_time_weeks,
+      projected_delivery_date: input.projected_delivery_date.trim(),
+      sccr_ka: input.sccr_ka,
+      seismic_included: input.seismic_included,
+      witnessed_fat_included: input.witnessed_fat_included,
+      exclusions,
+      notes,
+      created_at: ts,
+    };
+  }
+
+  public listCustomBids(): CustomBidRecord[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM custom_bids ORDER BY created_at ASC`)
+      .all() as Array<Record<string, unknown>>;
+    return rows.map((r) => ({
+      bid_id: String(r.bid_id),
+      package_id: String(r.package_id),
+      vendor_id: String(r.vendor_id),
+      vendor_name: String(r.vendor_name),
+      vendor_email: String(r.vendor_email),
+      base_price_usd: Number(r.base_price_usd),
+      incoterms: String(r.incoterms),
+      quoted_lead_time_weeks: Number(r.quoted_lead_time_weeks),
+      projected_delivery_date: String(r.projected_delivery_date),
+      sccr_ka: Number(r.sccr_ka),
+      seismic_included: Number(r.seismic_included) === 1,
+      witnessed_fat_included: Number(r.witnessed_fat_included) === 1,
+      exclusions: JSON.parse(String(r.exclusions_json)) as Array<{ clause: string; text: string }>,
+      notes: String(r.notes),
+      created_at: String(r.created_at),
+    }));
+  }
+
+  public addCustomSubmittal(input: {
+    submittal_id?: string;
+    title: string;
+    discipline?: string;
+    vendor_name: string;
+    vendor_email: string;
+    due_date: string;
+    linked_activity_id?: string;
+    notes?: string;
+  }): CustomSubmittalRecord {
+    const suffix = crypto.randomBytes(2).toString("hex").toUpperCase();
+    const submittal_id = input.submittal_id?.trim() || `SUB-CUSTOM-${suffix}`;
+    const vendor_id = `VEND-${input.vendor_name.toUpperCase().replace(/[^A-Z0-9]+/g, "-").slice(0, 12)}`;
+    const discipline = input.discipline || "Electrical (Div 26)";
+    const linked_activity_id = input.linked_activity_id || "ACT-3050";
+    const status = "OVERDUE";
+    const notes = input.notes || "Imported submittal log entry";
+    const ts = this.now();
+
+    this.db
+      .prepare(
+        `INSERT INTO custom_submittals
+         (submittal_id, title, discipline, vendor_id, vendor_name, vendor_email, due_date, status, linked_activity_id, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        submittal_id,
+        input.title.trim(),
+        discipline,
+        vendor_id,
+        input.vendor_name.trim(),
+        input.vendor_email.trim(),
+        input.due_date.trim(),
+        status,
+        linked_activity_id,
+        notes,
+        ts
+      );
+
+    return {
+      submittal_id,
+      title: input.title.trim(),
+      discipline,
+      vendor_id,
+      vendor_name: input.vendor_name.trim(),
+      vendor_email: input.vendor_email.trim(),
+      due_date: input.due_date.trim(),
+      status,
+      linked_activity_id,
+      notes,
+      created_at: ts,
+    };
+  }
+
+  public listCustomSubmittals(): CustomSubmittalRecord[] {
+    return this.db
+      .prepare(`SELECT * FROM custom_submittals ORDER BY created_at ASC`)
+      .all() as unknown as CustomSubmittalRecord[];
   }
 
   public close(): void {

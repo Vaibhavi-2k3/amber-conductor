@@ -198,6 +198,7 @@ export const AUTH_HTML = `<!doctype html>
           <option value="pm">Project Manager (Can Approve POs &amp; Emails)</option>
           <option value="procurement">Procurement Lead (Can Approve POs &amp; Emails)</option>
           <option value="engineer">Site Engineer (Run &amp; Inspect Only)</option>
+          <option value="vendor">Vendor / Supplier (Submit Quotes &amp; Submittals)</option>
         </select>
 
         <label for="regPassword">Password (min 6 characters)</label>
@@ -215,6 +216,10 @@ export const AUTH_HTML = `<!doctype html>
         <div class="demo-row">
           <span><strong>Site Engineer</strong> · Restricted RBAC</span>
           <button class="demo-link" type="button" onclick="fillDemo('engineer@project-alpha.example.com', 'AmberEng#2026')">Fill Engineer</button>
+        </div>
+        <div class="demo-row">
+          <span><strong>Vendor Portal</strong> · VoltGrid Supplier</span>
+          <button class="demo-link" type="button" onclick="fillDemo('tenders@voltgrid.example.com', 'AmberVend#2026')">Fill Vendor</button>
         </div>
       </div>
     </div>

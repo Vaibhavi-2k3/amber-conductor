@@ -341,23 +341,80 @@ export class AmberConductor {
     };
 
     if (tool === "specialist:spec_compliance") {
+      const customSpecs = this.store.listCustomBids().map((b) => ({
+        submittal_doc_id: `SUBMIT-${b.bid_id}`,
+        package_id: b.package_id,
+        vendor_id: b.vendor_id,
+        vendor_name: b.vendor_name,
+        pages: [
+          {
+            page: 1,
+            section: "Imported Vendor Submittal",
+            specs: {
+              voltage: "480Y/277V, 3-Phase, 4-Wire, 60Hz",
+              main_bus_amps: 4000,
+              bus_material: "Silver-Plated Copper",
+              sccr_ka: b.sccr_ka,
+              ul_standard: "UL 1558",
+              seismic_included: b.seismic_included,
+              witnessed_fat_included: b.witnessed_fat_included,
+              incoterms: b.incoterms,
+            },
+            excerpt: `Imported submittal for ${b.vendor_name}: ${b.sccr_ka} kA SCCR, seismic=${b.seismic_included}, FAT=${b.witnessed_fat_included}, ${b.incoterms}.`,
+          },
+        ],
+      }));
       return this.mcp.callSpecialist("spec_compliance", "check_spec_compliance", {
         ...args,
         fat_confirmed_vendors: context.fat_confirmed_vendors ?? [],
+        custom_submittals: customSpecs,
       });
     }
 
     if (tool === "specialist:bid_leveler") {
+      const customBids = this.store.listCustomBids().map((b) => ({
+        bid_id: b.bid_id,
+        package_id: b.package_id,
+        vendor_id: b.vendor_id,
+        vendor_name: b.vendor_name,
+        vendor_email: b.vendor_email,
+        submitted_date: b.created_at.slice(0, 10),
+        base_price_usd: b.base_price_usd,
+        incoterms: b.incoterms,
+        quoted_lead_time_weeks: b.quoted_lead_time_weeks,
+        projected_delivery_date: b.projected_delivery_date,
+        line_items: [{ item: "Imported Switchgear Lineup", qty: 1, price_usd: b.base_price_usd }],
+        exclusions: b.exclusions,
+        notes: b.notes,
+      }));
       return this.mcp.callSpecialist("bid_leveler", "level_vendor_bids", {
         ...args,
         vendor_price_overrides: context.vendor_price_overrides ?? {},
+        custom_bids: customBids,
       });
     }
 
     if (tool === "specialist:schedule_risk") {
+      const customBids = this.store.listCustomBids().map((b) => ({
+        bid_id: b.bid_id,
+        package_id: b.package_id,
+        vendor_id: b.vendor_id,
+        vendor_name: b.vendor_name,
+        vendor_email: b.vendor_email,
+        submitted_date: b.created_at.slice(0, 10),
+        base_price_usd: b.base_price_usd,
+        incoterms: b.incoterms,
+        quoted_lead_time_weeks: b.quoted_lead_time_weeks,
+        projected_delivery_date: b.projected_delivery_date,
+        line_items: [],
+        exclusions: b.exclusions,
+        notes: b.notes,
+      }));
       return this.mcp.callSpecialist("schedule_risk", "assess_schedule_risk", {
         ...args,
         submittal_overrides: this.store.getSubmittalOverrides(jobId),
+        custom_bids: customBids,
+        custom_submittal_log: this.store.listCustomSubmittals(),
       });
     }
 
@@ -527,7 +584,7 @@ export class AmberConductor {
     const lowestBid = [...rankedBids].sort((a, b) => a.base_price_usd - b.base_price_usd)[0];
     const lowestSpec = specVendors.find((v) => v.vendor_id === lowestBid?.vendor_id);
     if (lowestSpec && lowestSpec.verdict === "NON_COMPLIANT") {
-      const conflictMsg = `DISAGREEMENT CAUGHT: ${lowestBid.vendor_name} has lowest base bid ($${lowestBid.base_price_usd.toLocaleString()}), but Spec Compliance DISQUALIFIED them (${lowestSpec.disqualifying_gaps.join("; ")}).`;
+      const conflictMsg = `DISAGREEMENT CAUGHT: ${lowestBid.vendor_name} has lowest base bid ($${lowestBid.base_price_usd.toLocaleString("en-US")}), but Spec Compliance DISQUALIFIED them (${lowestSpec.disqualifying_gaps.join("; ")}).`;
       conflicts.push(conflictMsg);
       this.store.appendAudit(jobId, "amber-synthesizer", "SPECIALIST_CONFLICT_DETECTED", conflictMsg);
     }
@@ -553,6 +610,10 @@ export class AmberConductor {
     });
 
     const winner = evaluated.filter((e) => e.eligible).sort((a, b) => a.leveled_total_usd - b.leveled_total_usd)[0];
+    const closestSpecAndSched = evaluated
+      .filter((e) => e.spec_verdict !== "NON_COMPLIANT" && e.schedule_risk !== "CRITICAL_SLIP")
+      .sort((a, b) => a.leveled_total_usd - b.leveled_total_usd)[0];
+    const budgetCap = Number(args.budget_usd ?? 850000);
     const citations: Citation[] = [...spec.citations, ...bid.citations, ...sched.citations];
 
     const confidence = winner
@@ -561,22 +622,28 @@ export class AmberConductor {
         : 0.84
       : 0.35;
 
+    const noWinnerSummary = closestSpecAndSched
+      ? `No vendor meets the $${budgetCap.toLocaleString("en-US")} budget cap; closest compliant option is ${closestSpecAndSched.vendor_name} ($${closestSpecAndSched.leveled_total_usd.toLocaleString("en-US")}, $${(closestSpecAndSched.leveled_total_usd - budgetCap).toLocaleString("en-US")} over cap). Negotiate or raise cap.`
+      : "No vendor satisfies spec, budget, and schedule simultaneously; human escalation required.";
+
     return {
-      status: conflicts.length > 0 ? "conflict" : "ok",
+      status: !winner || conflicts.length > 0 ? "conflict" : "ok",
       specialist: "amber_synthesizer",
       summary: winner
         ? `Selected ${winner.vendor_name} ($${winner.leveled_total_usd.toLocaleString("en-US")} leveled, arrives ${winner.projected_delivery_date}) after resolving ${conflicts.length} specialist conflict(s).`
-        : "No vendor satisfies spec, budget, and schedule simultaneously; human escalation required.",
+        : noWinnerSummary,
       data: {
         package_id: args.package_id ?? "PKG-26-01",
         conflicts_detected: conflicts,
         recommended_vendor: winner ?? null,
+        closest_over_budget: !winner ? (closestSpecAndSched ?? null) : null,
         vendor_matrix: evaluated,
       },
       confidence,
       needs_human_review: !winner || conflicts.length > 0 || !winner.confirmed_via_vendor_reply,
-      escalation_reason:
-        conflicts.length > 0
+      escalation_reason: !winner
+        ? noWinnerSummary
+        : conflicts.length > 0
           ? `Caught ${conflicts.length} cross-specialist conflict(s); PM approval required before PO issuance.`
           : null,
       citations: citations.slice(0, 10),
@@ -597,7 +664,8 @@ export class AmberConductor {
     const refDate = String(args.reference_date ?? "2026-12-06");
     const overrides = this.store.getSubmittalOverrides(jobId);
 
-    const rows = data.submittalLog.map((s) => {
+    const allSubs = [...data.submittalLog, ...this.store.listCustomSubmittals()];
+    const rows = allSubs.map((s) => {
       const ov = overrides[s.submittal_id];
       const status = ov ? ov.status : s.status;
       const daysLate =

@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { loadProjectData } from "../data/project-loader.ts";
+import { loadProjectData, type VendorBid } from "../data/project-loader.ts";
 import type { Citation, SpecialistEnvelope } from "../core/types.ts";
 
 const EXCLUSION_ADDER_TABLE = [
@@ -15,10 +15,12 @@ export function evaluateBidLeveling(input: {
   package_id: string;
   budget_usd: number;
   vendor_price_overrides?: Record<string, { revised_total_usd: number; fat_included?: boolean }>;
+  custom_bids?: VendorBid[];
 }): SpecialistEnvelope {
   const t0 = Date.now();
   const data = loadProjectData();
-  const bids = data.bids.filter((b) => b.package_id === input.package_id);
+  const allBids = [...data.bids, ...(input.custom_bids ?? [])];
+  const bids = allBids.filter((b) => b.package_id === input.package_id);
   const citations: Citation[] = [];
 
   if (bids.length === 0) {
@@ -135,6 +137,7 @@ export function registerBidLevelerTools(server: McpServer): void {
           })
         )
         .optional(),
+      custom_bids: z.array(z.any()).optional(),
     },
     async (args) => {
       const result = evaluateBidLeveling(args);

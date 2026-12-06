@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { loadProjectData } from "../data/project-loader.ts";
+import { loadProjectData, type SubmittalLogItem, type VendorBid } from "../data/project-loader.ts";
 import type { Citation, SpecialistEnvelope } from "../core/types.ts";
 
 function daysBetween(startIso: string, endIso: string): number {
@@ -23,6 +23,8 @@ export function evaluateScheduleRisk(input: {
   reference_date?: string;
   min_days_late?: number;
   submittal_overrides?: Record<string, { status: string; notes: string }>;
+  custom_bids?: VendorBid[];
+  custom_submittal_log?: SubmittalLogItem[];
 }): SpecialistEnvelope {
   const t0 = Date.now();
   const data = loadProjectData();
@@ -33,7 +35,8 @@ export function evaluateScheduleRisk(input: {
     const pkgId = input.package_id ?? "PKG-26-01";
     const milestone = data.schedule.activities.find((a) => a.package_id === pkgId);
     const targetDate = input.target_date ?? milestone?.required_date ?? "2027-03-15";
-    const bids = data.bids.filter((b) => b.package_id === pkgId);
+    const allBids = [...data.bids, ...(input.custom_bids ?? [])];
+    const bids = allBids.filter((b) => b.package_id === pkgId);
 
     if (milestone) {
       citations.push({
@@ -102,7 +105,8 @@ export function evaluateScheduleRisk(input: {
   // mode === "submittals"
   const minDays = input.min_days_late ?? 7;
   const overrides = input.submittal_overrides ?? {};
-  const assessed = data.submittalLog.map((sub) => {
+  const allSubmittals = [...data.submittalLog, ...(input.custom_submittal_log ?? [])];
+  const assessed = allSubmittals.map((sub) => {
     const override = overrides[sub.submittal_id];
     const effectiveStatus = override ? override.status : sub.status;
     const daysLate = effectiveStatus === "APPROVED" || effectiveStatus === "SUBMITTED_FOR_REVIEW"
@@ -190,6 +194,8 @@ export function registerScheduleRiskTools(server: McpServer): void {
       submittal_overrides: z
         .record(z.object({ status: z.string(), notes: z.string() }))
         .optional(),
+      custom_bids: z.array(z.any()).optional(),
+      custom_submittal_log: z.array(z.any()).optional(),
     },
     async (args) => {
       const result = evaluateScheduleRisk(args);

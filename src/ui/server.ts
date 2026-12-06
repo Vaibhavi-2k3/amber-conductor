@@ -375,6 +375,119 @@ const HTML = `<!doctype html>
       z-index: 50;
       box-shadow: 0 6px 18px rgba(0,0,0,0.16);
     }
+
+    .vendor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      padding: 14px 16px;
+    }
+    .vendor-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .vendor-card.win {
+      border-color: var(--ok);
+      box-shadow: 0 0 0 1px var(--ok);
+      background: #fbfefd;
+    }
+    .vendor-card.disq {
+      background: var(--surface-subtle);
+    }
+    .vc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .vc-name { font-size: 14px; font-weight: 600; color: var(--ink); }
+    .vc-email { font-size: 11.5px; color: var(--ink-3); font-family: var(--mono); }
+    .price-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 10px;
+      font-size: 12px;
+    }
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 0;
+    }
+    .price-total {
+      border-top: 1px solid var(--border);
+      margin-top: 5px;
+      padding-top: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .chk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .chk-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .chk-pass { color: var(--ok); font-weight: 600; font-size: 11px; }
+    .chk-fail { color: var(--bad); font-weight: 600; font-size: 11px; }
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } }
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
+      margin-bottom: 4px;
+    }
+    .input-ctrl {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: var(--sans);
+      color: var(--ink);
+      background: var(--surface);
+    }
   </style>
 </head>
 <body>
@@ -398,8 +511,8 @@ const HTML = `<!doctype html>
         <option value="CAD">CAD (C$) · Canada</option>
         <option value="SAR">SAR · Saudi Arabia</option>
       </select>
-      <button class="btn" onclick="simulateRestart()" title="Close SQLite handle and re-hydrate active job">Simulate Restart</button>
-      <button class="btn" onclick="resetDemo()">Reset</button>
+      <button id="btnRestart" class="btn" onclick="simulateRestart()" title="Close SQLite handle and re-hydrate active job">Simulate Restart</button>
+      <button id="btnReset" class="btn" onclick="resetDemo()">Reset</button>
       <span class="divider-v"></span>
       <span id="userBadge" style="font-size:12px;color:var(--ink-2);font-weight:500;"></span>
       <button class="btn" onclick="logout()">Sign Out</button>
@@ -470,6 +583,8 @@ const HTML = `<!doctype html>
   <script>
     let activeJobId = null;
     let activeTab = 'overview';
+    let vendorViewMode = 'cards';
+    let currentUser = null;
     let activeCurrency = localStorage.getItem('amber_currency') || 'USD';
 
     const CURRENCIES = {
@@ -578,7 +693,13 @@ const HTML = `<!doctype html>
     async function loadCurrentUser() {
       try {
         const user = await api('/api/auth/me');
+        currentUser = user;
         document.getElementById('userBadge').textContent = user.name + ' (' + user.role.toUpperCase() + ')';
+        if (user.role === 'vendor') {
+          activeTab = 'vendor';
+          document.getElementById('btnRestart').style.display = 'none';
+          document.getElementById('btnReset').style.display = 'none';
+        }
       } catch {
         // Redirect handled in api()
       }
@@ -715,8 +836,16 @@ const HTML = `<!doctype html>
       }
     }
 
+    function setVendorView(mode) {
+      vendorViewMode = mode;
+      if (activeJobId) loadDetail(activeJobId);
+    }
+
     function renderDecisionSummary(snap) {
       const stepOutputs = snap.steps.map(s => ({ step: s, out: s.output_json ? JSON.parse(s.output_json) : null }));
+      const spec = stepOutputs.find(x => x.step.tool === 'specialist:spec_compliance')?.out;
+      const bid = stepOutputs.find(x => x.step.tool === 'specialist:bid_leveler')?.out;
+      const sched = stepOutputs.find(x => x.step.tool === 'specialist:schedule_risk' && x.out?.data?.mode === 'package')?.out;
       const synth = stepOutputs.find(x => x.step.tool === 'tool:synthesize_procurement_award')?.out;
       const schedSub = stepOutputs.find(x => x.step.tool === 'specialist:schedule_risk' && x.out?.data?.mode === 'submittals')?.out;
       const research = stepOutputs.find(x => x.step.tool === 'tool:inspect_project_workspace')?.out;
@@ -724,48 +853,147 @@ const HTML = `<!doctype html>
       if (synth?.data?.vendor_matrix) {
         const conflicts = synth.data.conflicts_detected || [];
         const winner = synth.data.recommended_vendor;
+        const rankedBids = bid?.data?.ranked_bids || [];
+        const specVendors = spec?.data?.vendors || [];
+        const schedVendors = sched?.data?.vendors || [];
+        const budgetUsd = bid?.data?.budget_usd || 850000;
+
+        const cardsHtml = synth.data.vendor_matrix.map(v => {
+          const isWin = winner && winner.vendor_id === v.vendor_id;
+          const bInfo = rankedBids.find(x => x.vendor_id === v.vendor_id) || {};
+          const sInfo = specVendors.find(x => x.vendor_id === v.vendor_id) || {};
+          const tInfo = schedVendors.find(x => x.vendor_id === v.vendor_id) || {};
+          const adders = bInfo.normalized_adders || [];
+          const checks = sInfo.checks || [];
+          const delta = budgetUsd - Number(v.leveled_total_usd || 0);
+          const verdictLabel = isWin
+            ? 'Recommended'
+            : v.spec_verdict === 'NON_COMPLIANT'
+              ? 'Failed Safety Spec'
+              : v.schedule_risk === 'CRITICAL_SLIP'
+                ? 'Misses Deadline'
+                : 'Excluded';
+          const verdictCls = isWin ? 'st-ok' : 'st-bad';
+
+          return \`
+            <div class="vendor-card \${isWin ? 'win' : 'disq'}">
+              <div class="vc-head">
+                <div>
+                  <div class="vc-name">\${escapeHtml(v.vendor_name)}</div>
+                  <div class="vc-email">\${escapeHtml(v.vendor_email || bInfo.vendor_email || '')}</div>
+                </div>
+                <span class="status-tag \${verdictCls}"><span class="dot"></span>\${verdictLabel}</span>
+              </div>
+
+              <div class="price-box">
+                <div class="price-row">
+                  <span style="color:var(--ink-2);">Base Quote</span>
+                  <span class="num">\${fmtUsd(v.base_price_usd)}</span>
+                </div>
+                \${adders.length ? adders.map(a => \`
+                  <div class="price-row" style="color:var(--accent);">
+                    <span>+ \${escapeHtml(a.description)}</span>
+                    <span class="num">+\${fmtUsd(a.estimated_usd)}</span>
+                  </div>
+                \`).join('') : '<div class="price-row" style="color:var(--ink-3);"><span>Hidden exclusions</span><span>None</span></div>'}
+                <div class="price-row price-total">
+                  <span>True Total Cost</span>
+                  <span class="num">\${fmtUsd(v.leveled_total_usd)}</span>
+                </div>
+                <div style="font-size:11px;margin-top:4px;color:\${delta >= 0 ? 'var(--ok)' : 'var(--bad)'};">
+                  \${delta >= 0 ? fmtUsd(delta) + ' under ' + fmtUsd(budgetUsd) + ' budget' : fmtUsd(Math.abs(delta)) + ' over budget'}
+                </div>
+              </div>
+
+              <div class="chk-list">
+                \${checks.map(c => \`
+                  <div class="chk-item">
+                    <span style="color:var(--ink-2);">\${escapeHtml(c.req.replace(/^REQ-\\d+\\s*/, ''))}</span>
+                    <span class="\${c.passed ? 'chk-pass' : 'chk-fail'}">\${c.passed ? 'PASS' : 'FAIL'}</span>
+                  </div>
+                \`).join('')}
+                <div class="chk-item">
+                  <span style="color:var(--ink-2);">Delivery (\${v.projected_delivery_date})</span>
+                  <span class="\${tInfo.on_time_p50 ? 'chk-pass' : 'chk-fail'}">\${tInfo.days_before_target >= 0 ? tInfo.days_before_target + 'd early' : Math.abs(tInfo.days_before_target || 0) + 'd late'}</span>
+                </div>
+              </div>
+
+              \${!isWin && (sInfo.disqualifying_gaps?.length || tInfo.mitigation) ? \`
+                <div style="font-size:11.5px;color:var(--bad);border-top:1px solid var(--border);padding-top:7px;">
+                  \${escapeHtml((sInfo.disqualifying_gaps && sInfo.disqualifying_gaps[0]) || tInfo.mitigation || '')}
+                </div>
+              \` : \`
+                <div style="font-size:11.5px;color:var(--ok);border-top:1px solid var(--border);padding-top:7px;">
+                  Meets 100 kA SCCR, budget cap, and site delivery milestone.
+                </div>
+              \`}
+            </div>
+          \`;
+        }).join('');
+
+        const tableHtml = \`
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th class="num">Base Bid (\${activeCurrency})</th>
+                  <th class="num">Leveled Cost (\${activeCurrency})</th>
+                  <th>Spec Compliance</th>
+                  <th>Delivery (P50)</th>
+                  <th>Recommendation</th>
+                </tr>
+              </thead>
+              <tbody>
+                \${synth.data.vendor_matrix.map(v => \`
+                  <tr class="\${winner && winner.vendor_id === v.vendor_id ? 'row-win' : ''}">
+                    <td><strong>\${escapeHtml(v.vendor_name)}</strong></td>
+                    <td class="num">\${fmtUsd(v.base_price_usd)}</td>
+                    <td class="num"><strong>\${fmtUsd(v.leveled_total_usd)}</strong></td>
+                    <td><span class="status-tag \${statusClass(v.spec_verdict)}">\${statusLabel(v.spec_verdict)}</span></td>
+                    <td><span style="font-family:var(--mono);font-size:12px;">\${v.projected_delivery_date}</span> · <span style="color:var(--ink-3);">\${statusLabel(v.schedule_risk)}</span></td>
+                    <td>\${winner && winner.vendor_id === v.vendor_id ? '<span class="status-tag st-ok">Recommended</span>' : '<span style="color:var(--ink-3);">Excluded</span>'}</td>
+                  </tr>
+                \`).join('')}
+              </tbody>
+            </table>
+          </div>
+        \`;
+
         return \`
           \${conflicts.length ? \`
             <div class="conflict-bar">
-              <strong style="color:var(--bad);">Specialist Disagreement Resolved</strong>
+              <strong style="color:var(--bad);">Why the lowest quote was not picked</strong>
               <ul style="margin:5px 0 0;padding-left:18px;color:var(--ink);">
                 \${conflicts.map(c => '<li>' + escapeHtml(convertInlineUsd(c)) + '</li>').join('')}
               </ul>
             </div>
           \` : ''}
+          \${!winner && synth.data.closest_over_budget ? \`
+            <div class="gate-bar">
+              <div>
+                <div style="font-weight:600;color:var(--ink);">Budget Escalation: No Vendor Under Cap</div>
+                <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">\${escapeHtml(convertInlineUsd(synth.summary))}</div>
+              </div>
+              <span class="status-tag st-bad">Over Budget</span>
+            </div>
+          \` : ''}
           <div class="panel">
             <div class="panel-head">
-              <span>Vendor Evaluation Matrix · \${synth.data.package_id}</span>
-              <span style="font-family:var(--mono);font-weight:400;">
-                \${activeCurrency !== 'USD' ? 'Indicative FX: 1 USD = ' + CURRENCIES[activeCurrency].rate + ' ' + activeCurrency + ' · ' : ''}Confidence \${Math.round((synth.confidence || 0) * 100)}%
-              </span>
+              <span>Vendor Comparison · \${synth.data.package_id}</span>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span style="font-family:var(--mono);font-weight:400;">
+                  \${activeCurrency !== 'USD' ? '1 USD = ' + CURRENCIES[activeCurrency].rate + ' ' + activeCurrency + ' · ' : ''}Confidence \${Math.round((synth.confidence || 0) * 100)}%
+                </span>
+                <a class="btn" style="text-decoration:none;padding:3px 9px;font-size:11.5px;" href="/api/jobs/\${snap.job.id}/export/bid-sheet.csv">Download Bid CSV</a>
+                <a class="btn" style="text-decoration:none;padding:3px 9px;font-size:11.5px;" href="/api/jobs/\${snap.job.id}/export/po.txt">Download PO Memo</a>
+                <div class="seg-group">
+                  <button class="seg-btn \${vendorViewMode === 'cards' ? 'active' : ''}" onclick="setVendorView('cards')">Cards</button>
+                  <button class="seg-btn \${vendorViewMode === 'table' ? 'active' : ''}" onclick="setVendorView('table')">Table</button>
+                </div>
+              </div>
             </div>
-            <div style="overflow-x:auto;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Vendor</th>
-                    <th class="num">Base Bid (\${activeCurrency})</th>
-                    <th class="num">Leveled Cost (\${activeCurrency})</th>
-                    <th>Spec Compliance</th>
-                    <th>Delivery (P50)</th>
-                    <th>Recommendation</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  \${synth.data.vendor_matrix.map(v => \`
-                    <tr class="\${winner && winner.vendor_id === v.vendor_id ? 'row-win' : ''}">
-                      <td><strong>\${escapeHtml(v.vendor_name)}</strong></td>
-                      <td class="num">\${fmtUsd(v.base_price_usd)}</td>
-                      <td class="num"><strong>\${fmtUsd(v.leveled_total_usd)}</strong></td>
-                      <td><span class="status-tag \${statusClass(v.spec_verdict)}">\${statusLabel(v.spec_verdict)}</span></td>
-                      <td><span style="font-family:var(--mono);font-size:12px;">\${v.projected_delivery_date}</span> · <span style="color:var(--ink-3);">\${statusLabel(v.schedule_risk)}</span></td>
-                      <td>\${winner && winner.vendor_id === v.vendor_id ? '<span class="status-tag st-ok">Recommended</span>' : '<span style="color:var(--ink-3);">Excluded</span>'}</td>
-                    </tr>
-                  \`).join('')}
-                </tbody>
-              </table>
-            </div>
+            \${vendorViewMode === 'cards' ? '<div class="vendor-grid">' + cardsHtml + '</div>' : tableHtml}
           </div>
         \`;
       }
@@ -773,7 +1001,10 @@ const HTML = `<!doctype html>
       if (schedSub?.data?.submittals) {
         return \`
           <div class="panel">
-            <div class="panel-head"><span>Submittal Schedule Risk · P6 Critical Path</span></div>
+            <div class="panel-head">
+              <span>Submittal Schedule Risk · P6 Critical Path</span>
+              <a class="btn" style="text-decoration:none;padding:3px 9px;font-size:11.5px;" href="/api/jobs/\${snap.job.id}/export/submittals.csv">Download Tracker CSV</a>
+            </div>
             <div style="overflow-x:auto;">
               <table>
                 <thead>
@@ -816,13 +1047,253 @@ const HTML = `<!doctype html>
       return '';
     }
 
+    function renderVendorPortal(snap) {
+      const isSubmittalJob = snap.job.job_type === 'submittal_operations';
+      if (isSubmittalJob) {
+        return \`
+          <div class="panel">
+            <div class="panel-head"><span>Vendor Submittal Upload</span><span style="font-family:var(--mono);font-weight:400;">SUB-LOG</span></div>
+            <div class="panel-body">
+              <p style="margin:0 0 12px;color:var(--ink-2);font-size:13px;">Submit a revised engineering cutsheet or calculation package for Project Alpha. Amber updates the submittal log and re-evaluates P6 critical-path float immediately.</p>
+              <form onsubmit="submitVendorForm(event, 'submittal')">
+                <div class="form-grid">
+                  <div>
+                    <label class="field-label" for="vpSubId">Submittal Package</label>
+                    <select id="vpSubId" class="input-ctrl">
+                      <option value="SUB-21-004">SUB-21-004 · Pre-Action Sprinkler Valve (SafeFlow)</option>
+                      <option value="SUB-23-009">SUB-23-009 · CRAH Cooling Units Shop Drawings (ThermoCool)</option>
+                      <option value="SUB-26-014">SUB-26-014 · UPS Battery Rack Seismic Calcs (VoltGrid)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="vpSubStatus">Submission Status</label>
+                    <select id="vpSubStatus" class="input-ctrl">
+                      <option value="SUBMITTED_FOR_REVIEW">Submitted for Review (Rev 2)</option>
+                      <option value="APPROVED">Approved by EOR</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="margin-top:12px;">
+                  <label class="field-label" for="vpSubNote">Vendor Note / Transmittal Reference</label>
+                  <input id="vpSubNote" class="input-ctrl" type="text" required value="Uploaded signed Rev 2 cutsheet and mounting details." />
+                </div>
+                <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                  <button class="btn btn-primary" type="submit">Submit Document Update</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        \`;
+      }
+
+      return \`
+        <div class="panel">
+          <div class="panel-head"><span>Supplier Quote &amp; Scope Response</span><span style="font-family:var(--mono);font-weight:400;">PKG-26-01</span></div>
+          <div class="panel-body">
+            <p style="margin:0 0 12px;color:var(--ink-2);font-size:13px;">Submit an updated commercial offer or confirm Witnessed FAT testing for 480V Switchgear (PKG-26-01). Amber re-runs bid leveling and spec compliance automatically.</p>
+            <form onsubmit="submitVendorForm(event, 'quote')">
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="vpVendorId">Vendor Company</label>
+                  <select id="vpVendorId" class="input-ctrl">
+                    <option value="VEND-VOLTGRID">VoltGrid Engineering (tenders@voltgrid.example.com)</option>
+                    <option value="VEND-MERIDIAN">Meridian Switchgear Ltd (bids@meridiansg.example.com)</option>
+                    <option value="VEND-APEX">Apex Power Systems (quotes@apexpower.example.com)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="vpTotalUsd">Revised Firm Total (USD)</label>
+                  <input id="vpTotalUsd" class="input-ctrl" type="number" min="100000" step="1000" required value="832000" />
+                </div>
+              </div>
+              <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
+                <input id="vpFat" type="checkbox" checked style="width:auto;" />
+                <label for="vpFat" style="font-size:13px;color:var(--ink);">Include 3-day Witnessed Factory Acceptance Test (FAT) in firm price</label>
+              </div>
+              <div style="margin-top:12px;">
+                <label class="field-label" for="vpQuoteNote">Clarification Note</label>
+                <input id="vpQuoteNote" class="input-ctrl" type="text" required value="Confirmed firm DDP Navi Mumbai pricing with Witnessed FAT included; slot held until 2026-12-18." />
+              </div>
+              <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                <button class="btn btn-primary" type="submit">Submit Quote Response</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      \`;
+    }
+
+    async function submitVendorForm(e, kind) {
+      e.preventDefault();
+      if (!activeJobId) return notify('Select a job first.');
+      const body = kind === 'submittal'
+        ? {
+            kind: 'submittal',
+            submittal_id: document.getElementById('vpSubId').value,
+            new_status: document.getElementById('vpSubStatus').value,
+            note: document.getElementById('vpSubNote').value
+          }
+        : {
+            kind: 'quote',
+            vendor_id: document.getElementById('vpVendorId').value,
+            revised_total_usd: Number(document.getElementById('vpTotalUsd').value),
+            fat_included: document.getElementById('vpFat').checked,
+            note: document.getElementById('vpQuoteNote').value
+          };
+      await api('/api/jobs/' + activeJobId + '/vendor-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      notify('Vendor response submitted and re-evaluated');
+      activeTab = 'overview';
+      await refreshJobs();
+    }
+
+    function renderDataManager(ws) {
+      const bids = ws?.bids || [];
+      const subs = ws?.submittals || [];
+      return \`
+        <div class="panel">
+          <div class="panel-head"><span>Add Real Vendor Quote (PKG-26-01)</span><span style="font-family:var(--mono);font-weight:400;">\${bids.length} total bids loaded</span></div>
+          <div class="panel-body">
+            <form onsubmit="importBid(event)">
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="impVendor">Vendor Name</label>
+                  <input id="impVendor" class="input-ctrl" required placeholder="e.g. Schneider Partner Switchgear" />
+                </div>
+                <div>
+                  <label class="field-label" for="impEmail">Vendor Email</label>
+                  <input id="impEmail" class="input-ctrl" type="email" required placeholder="bids@partner.example.com" />
+                </div>
+                <div>
+                  <label class="field-label" for="impPrice">Base Quote (USD)</label>
+                  <input id="impPrice" class="input-ctrl" type="number" min="1000" step="500" required value="798000" />
+                </div>
+                <div>
+                  <label class="field-label" for="impSccr">SCCR Rating (kA, spec requires &ge; 100)</label>
+                  <input id="impSccr" class="input-ctrl" type="number" min="10" required value="100" />
+                </div>
+                <div>
+                  <label class="field-label" for="impDelivery">Projected Delivery Date</label>
+                  <input id="impDelivery" class="input-ctrl" type="date" required value="2027-03-02" />
+                </div>
+                <div>
+                  <label class="field-label" for="impInco">Incoterms</label>
+                  <select id="impInco" class="input-ctrl">
+                    <option value="DDP Jobsite (Navi Mumbai)">DDP Jobsite (Navi Mumbai)</option>
+                    <option value="FOB Factory">FOB Factory</option>
+                  </select>
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:18px;flex-wrap:wrap;">
+                <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;"><input id="impSeismic" type="checkbox" checked /> Seismic SDC-D Included</label>
+                <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;"><input id="impFat" type="checkbox" checked /> Witnessed FAT Included</label>
+              </div>
+              <div style="margin-top:10px;">
+                <label class="field-label" for="impExcl">Exclusions (comma-separated clauses, optional)</label>
+                <input id="impExcl" class="input-ctrl" placeholder="e.g. Excludes witnessed FAT, FOB Factory freight excluded" />
+              </div>
+              <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;">
+                <button class="btn btn-primary" type="submit">Add Bid &amp; Re-Run Evaluation</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>Add Submittal Log Item</span><span style="font-family:var(--mono);font-weight:400;">\${subs.length} total submittals</span></div>
+          <div class="panel-body">
+            <form onsubmit="importSubmittal(event)">
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="impSubTitle">Submittal Title</label>
+                  <input id="impSubTitle" class="input-ctrl" required placeholder="e.g. Chilled Water Pump VFD Submittal" />
+                </div>
+                <div>
+                  <label class="field-label" for="impSubVendor">Vendor Name</label>
+                  <input id="impSubVendor" class="input-ctrl" required placeholder="FlowTech Pumps" />
+                </div>
+                <div>
+                  <label class="field-label" for="impSubEmail">Vendor Email</label>
+                  <input id="impSubEmail" class="input-ctrl" type="email" required placeholder="docs@flowtech.example.com" />
+                </div>
+                <div>
+                  <label class="field-label" for="impSubDue">Due Date</label>
+                  <input id="impSubDue" class="input-ctrl" type="date" required value="2026-11-20" />
+                </div>
+              </div>
+              <div style="margin-top:10px;">
+                <label class="field-label" for="impSubAct">Linked P6 Activity</label>
+                <select id="impSubAct" class="input-ctrl">
+                  <option value="ACT-3020">ACT-3020 · Hall B CRAH Pads (0d Float — Critical)</option>
+                  <option value="ACT-3050">ACT-3050 · UPS Battery Anchors (3d Float — Critical)</option>
+                  <option value="ACT-4100">ACT-4100 · Fire Protection Riser (28d Float)</option>
+                </select>
+              </div>
+              <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+                <button class="btn btn-primary" type="submit">Add Submittal &amp; Run Chaser Check</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      \`;
+    }
+
+    async function importBid(e) {
+      e.preventDefault();
+      const rawExcl = document.getElementById('impExcl').value.trim();
+      const exclusions = rawExcl
+        ? rawExcl.split(',').map((t, i) => ({ clause: 'Excl. Custom.' + (i + 1), text: t.trim() })).filter(x => x.text)
+        : [];
+      await api('/api/workspace/bids', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vendor_name: document.getElementById('impVendor').value,
+          vendor_email: document.getElementById('impEmail').value,
+          base_price_usd: Number(document.getElementById('impPrice').value),
+          sccr_ka: Number(document.getElementById('impSccr').value),
+          projected_delivery_date: document.getElementById('impDelivery').value,
+          quoted_lead_time_weeks: 14,
+          incoterms: document.getElementById('impInco').value,
+          seismic_included: document.getElementById('impSeismic').checked,
+          witnessed_fat_included: document.getElementById('impFat').checked,
+          exclusions
+        })
+      });
+      notify('Bid imported into SQLite');
+      await launchPreset('switchgear');
+    }
+
+    async function importSubmittal(e) {
+      e.preventDefault();
+      await api('/api/workspace/submittals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('impSubTitle').value,
+          vendor_name: document.getElementById('impSubVendor').value,
+          vendor_email: document.getElementById('impSubEmail').value,
+          due_date: document.getElementById('impSubDue').value,
+          linked_activity_id: document.getElementById('impSubAct').value
+        })
+      });
+      notify('Submittal added to log');
+      await launchPreset('submittals');
+    }
+
     function setTab(tab) {
       activeTab = tab;
       loadDetail(activeJobId);
     }
 
     async function loadDetail(id) {
-      const snap = await api('/api/jobs/' + id);
+      const [snap, ws] = await Promise.all([
+        api('/api/jobs/' + id),
+        activeTab === 'data' ? api('/api/workspace/summary') : Promise.resolve(null)
+      ]);
       const pane = document.getElementById('detailPane');
       if (!snap.job) return;
       renderEventButtons(snap.job);
@@ -830,7 +1301,8 @@ const HTML = `<!doctype html>
       const pendingOutbox = snap.outbox.filter(o => o.approval_status === 'PENDING_APPROVAL');
       const executedOutbox = snap.outbox.filter(o => o.approval_status !== 'PENDING_APPROVAL');
 
-      const gateHtml = pendingOutbox.map(o => \`
+      const isVendor = currentUser && currentUser.role === 'vendor';
+      const gateHtml = !isVendor ? pendingOutbox.map(o => \`
         <div class="gate-bar">
           <div>
             <div style="font-weight:600;color:var(--ink);">Approval Required: \${escapeHtml(o.action_type)} &rarr; \${escapeHtml(convertInlineUsd(o.target))}</div>
@@ -841,7 +1313,7 @@ const HTML = `<!doctype html>
             <button class="btn btn-reject" onclick="approve('\${o.idempotency_key}', 'REJECTED')">Reject</button>
           </div>
         </div>
-      \`).join('');
+      \`).join('') : '';
 
       const stepsHtml = snap.steps.map(s => {
         const out = s.output_json ? JSON.parse(s.output_json) : null;
@@ -901,7 +1373,9 @@ const HTML = `<!doctype html>
         \${gateHtml}
 
         <div class="tabs">
-          <button class="tab-btn \${activeTab === 'overview' ? 'active' : ''}" onclick="setTab('overview')">Overview &amp; Plan</button>
+          <button class="tab-btn \${activeTab === 'overview' ? 'active' : ''}" onclick="setTab('overview')">Vendor &amp; Plan Overview</button>
+          <button class="tab-btn \${activeTab === 'vendor' ? 'active' : ''}" onclick="setTab('vendor')">Vendor Portal</button>
+          \${!isVendor ? '<button class="tab-btn ' + (activeTab === 'data' ? 'active' : '') + '" onclick="setTab(\\'data\\')">Project Data</button>' : ''}
           <button class="tab-btn \${activeTab === 'audit' ? 'active' : ''}" onclick="setTab('audit')">Audit Ledger (\${snap.audit_log.length})</button>
         </div>
 
@@ -924,7 +1398,7 @@ const HTML = `<!doctype html>
             <div class="panel-head"><span>Execution Plan</span><span style="font-family:var(--mono);font-weight:400;">\${snap.steps.length} steps</span></div>
             <div class="panel-body">\${stepsHtml}</div>
           </div>
-        \` : \`
+        \` : activeTab === 'vendor' ? renderVendorPortal(snap) : activeTab === 'data' ? renderDataManager(ws) : \`
           <div class="panel" style="overflow-x:auto;">\${auditHtml}</div>
         \`}
       \`;
@@ -988,7 +1462,9 @@ export function createAmberServer(dbPath = DEFAULT_DB_PATH) {
         const body = await readBody(req);
         const roleInput = String(body.role ?? "pm");
         const role =
-          roleInput === "procurement" || roleInput === "engineer" ? roleInput : "pm";
+          roleInput === "procurement" || roleInput === "engineer" || roleInput === "vendor"
+            ? roleInput
+            : "pm";
         const created = conductor.store.registerUser({
           email: String(body.email ?? ""),
           name: String(body.name ?? ""),
@@ -1066,8 +1542,249 @@ export function createAmberServer(dbPath = DEFAULT_DB_PATH) {
       }
 
       if (req.method === "POST" && url.pathname === "/api/reset") {
+        if (user.role === "vendor") {
+          sendJson(res, 403, { error: "Vendors cannot reset the project workspace." });
+          return;
+        }
         conductor.store.resetWorkflowState();
         sendJson(res, 200, { reset: true });
+        return;
+      }
+
+      const vendorReplyMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)\/vendor-reply$/);
+      if (req.method === "POST" && vendorReplyMatch) {
+        const body = await readBody(req);
+        const kind = String(body.kind ?? "quote");
+        const note = String(body.note ?? "").trim() || "Vendor response submitted via Vendor Portal.";
+        if (kind === "submittal") {
+          const subId = String(body.submittal_id ?? "SUB-21-004");
+          const newStatus = String(body.new_status ?? "SUBMITTED_FOR_REVIEW");
+          const snap = await conductor.pushEventAndResume(vendorReplyMatch[1], {
+            day: 5,
+            event_type: "SUBMITTAL_VENDOR_REPLY",
+            source: user.email,
+            summary: note,
+            payload: { submittal_id: subId, new_status: newStatus },
+          });
+          sendJson(res, 200, snap);
+          return;
+        }
+        const vendorId = String(body.vendor_id ?? "VEND-VOLTGRID");
+        const revisedTotal = Number(body.revised_total_usd ?? 832000);
+        const fatIncluded = Boolean(body.fat_included ?? true);
+        const snap = await conductor.pushEventAndResume(vendorReplyMatch[1], {
+          day: 2,
+          event_type: "VENDOR_EMAIL_REPLY",
+          source: user.email,
+          summary: note,
+          payload: {
+            vendor_id: vendorId,
+            revised_total_usd: revisedTotal,
+            fat_included: fatIncluded,
+          },
+        });
+        sendJson(res, 200, snap);
+        return;
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/workspace/summary") {
+        const seed = loadProjectData();
+        const customBids = conductor.store.listCustomBids();
+        const customSubs = conductor.store.listCustomSubmittals();
+        sendJson(res, 200, {
+          bids: [...seed.bids, ...customBids],
+          submittals: [...seed.submittalLog, ...customSubs],
+        });
+        return;
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/workspace/bids") {
+        if (user.role === "vendor") {
+          sendJson(res, 403, { error: "Vendors must submit updates via Vendor Portal." });
+          return;
+        }
+        const body = await readBody(req);
+        const created = conductor.store.addCustomBid({
+          package_id: body.package_id ? String(body.package_id) : "PKG-26-01",
+          vendor_name: String(body.vendor_name ?? ""),
+          vendor_email: String(body.vendor_email ?? ""),
+          base_price_usd: Number(body.base_price_usd ?? 0),
+          incoterms: String(body.incoterms ?? "DDP Jobsite (Navi Mumbai)"),
+          quoted_lead_time_weeks: Number(body.quoted_lead_time_weeks ?? 14),
+          projected_delivery_date: String(body.projected_delivery_date ?? "2027-03-01"),
+          sccr_ka: Number(body.sccr_ka ?? 100),
+          seismic_included: Boolean(body.seismic_included ?? true),
+          witnessed_fat_included: Boolean(body.witnessed_fat_included ?? true),
+          exclusions: Array.isArray(body.exclusions)
+            ? (body.exclusions as Array<{ clause: string; text: string }>)
+            : [],
+          notes: body.notes ? String(body.notes) : `Added by ${user.email}`,
+        });
+        sendJson(res, 201, created);
+        return;
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/workspace/submittals") {
+        if (user.role === "vendor") {
+          sendJson(res, 403, { error: "Vendors must submit updates via Vendor Portal." });
+          return;
+        }
+        const body = await readBody(req);
+        const created = conductor.store.addCustomSubmittal({
+          title: String(body.title ?? ""),
+          vendor_name: String(body.vendor_name ?? ""),
+          vendor_email: String(body.vendor_email ?? ""),
+          due_date: String(body.due_date ?? "2026-11-20"),
+          linked_activity_id: String(body.linked_activity_id ?? "ACT-3050"),
+          notes: `Added by ${user.email}`,
+        });
+        sendJson(res, 201, created);
+        return;
+      }
+
+      const exportMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)\/export\/(bid-sheet\.csv|submittals\.csv|po\.txt)$/);
+      if (req.method === "GET" && exportMatch) {
+        const snap = conductor.getSnapshot(exportMatch[1]);
+        if (!snap.job) {
+          res.writeHead(404);
+          res.end("Job not found");
+          return;
+        }
+        const kind = exportMatch[2];
+        const csvEsc = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+        if (kind === "bid-sheet.csv") {
+          const synthStep = snap.steps.find((s) => s.tool === "tool:synthesize_procurement_award" && s.output_json);
+          const synth = synthStep ? JSON.parse(synthStep.output_json!) : null;
+          const matrix = (synth?.data?.vendor_matrix ?? []) as Array<Record<string, unknown>>;
+          const winnerId = synth?.data?.recommended_vendor?.vendor_id;
+          const header = [
+            "Package",
+            "Vendor",
+            "Email",
+            "Base_Bid_USD",
+            "Exclusions_Count",
+            "Leveled_Total_USD",
+            "Budget_Delta_USD",
+            "Spec_Verdict",
+            "Projected_Delivery",
+            "Schedule_Risk",
+            "Recommendation",
+          ].join(",");
+          const rows = matrix.map((v) =>
+            [
+              synth?.data?.package_id ?? "PKG-26-01",
+              v.vendor_name,
+              v.vendor_email,
+              v.base_price_usd,
+              v.exclusion_count,
+              v.leveled_total_usd,
+              v.budget_delta_usd,
+              v.spec_verdict,
+              v.projected_delivery_date,
+              v.schedule_risk,
+              winnerId === v.vendor_id ? "RECOMMENDED" : "EXCLUDED",
+            ]
+              .map(csvEsc)
+              .join(",")
+          );
+          res.writeHead(200, {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${snap.job.id}-bid-sheet.csv"`,
+          });
+          res.end([header, ...rows].join("\n"));
+          return;
+        }
+
+        if (kind === "submittals.csv") {
+          const schedStep = snap.steps.find((s) => s.tool === "specialist:schedule_risk" && s.output_json);
+          const sched = schedStep ? JSON.parse(schedStep.output_json!) : null;
+          const subs = (sched?.data?.submittals ?? []) as Array<{
+            submittal_id: string;
+            title: string;
+            vendor_name: string;
+            vendor_email: string;
+            due_date: string;
+            days_late: number;
+            effective_status: string;
+            risk_tier: string;
+            linked_activity: { activity_id: string; total_float_days: number } | null;
+          }>;
+          const header = [
+            "Submittal_ID",
+            "Title",
+            "Vendor",
+            "Email",
+            "Due_Date",
+            "Days_Late",
+            "Status",
+            "P6_Activity",
+            "Float_Days",
+            "Risk_Tier",
+          ].join(",");
+          const rows = subs.map((s) =>
+            [
+              s.submittal_id,
+              s.title,
+              s.vendor_name,
+              s.vendor_email,
+              s.due_date,
+              s.days_late,
+              s.effective_status,
+              s.linked_activity?.activity_id ?? "",
+              s.linked_activity?.total_float_days ?? "",
+              s.risk_tier,
+            ]
+              .map(csvEsc)
+              .join(",")
+          );
+          res.writeHead(200, {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${snap.job.id}-submittals.csv"`,
+          });
+          res.end([header, ...rows].join("\n"));
+          return;
+        }
+
+        // po.txt
+        const synthStep = snap.steps.find((s) => s.tool === "tool:synthesize_procurement_award" && s.output_json);
+        const synth = synthStep ? JSON.parse(synthStep.output_json!) : null;
+        const winner = synth?.data?.recommended_vendor;
+        const outboxPo = snap.outbox.find((o) => o.action_type === "ISSUE_PURCHASE_ORDER");
+        const poPayload = outboxPo ? JSON.parse(outboxPo.payload_json) : {};
+        const memo = [
+          `PROJECT ALPHA — PROCUREMENT AWARD & PURCHASE ORDER MEMO`,
+          `========================================================`,
+          `Job ID:           ${snap.job.id}`,
+          `Goal:             ${snap.job.goal}`,
+          `Status:           ${snap.job.status}`,
+          `PO Number:        ${poPayload.po_number ?? `PO-ALPHA-${snap.job.id}`}`,
+          `Approval Status:  ${outboxPo?.approval_status ?? "PENDING"}`,
+          `Approved By:      ${outboxPo?.approved_by ?? "Pending PM Sign-Off"}`,
+          `Executed At:      ${outboxPo?.executed_at ?? "Not yet executed"}`,
+          ``,
+          `AWARDED VENDOR`,
+          `--------------`,
+          `Vendor:           ${winner?.vendor_name ?? "None selected (Escalated)"}`,
+          `Email:            ${winner?.vendor_email ?? "-"}`,
+          `Leveled Total:    ${winner ? "$" + Number(winner.leveled_total_usd).toLocaleString("en-US") + " USD" : "-"}`,
+          `Delivery Target:  ${winner?.projected_delivery_date ?? "-"}`,
+          ``,
+          `CONFLICT & COMPLIANCE RESOLUTION`,
+          `--------------------------------`,
+          ...((synth?.data?.conflicts_detected ?? []) as string[]).map((c) => `- ${c}`),
+          ``,
+          `CITATIONS`,
+          `---------`,
+          ...((synth?.citations ?? []) as Array<{ source: string; location: string; excerpt: string }>).map(
+            (c) => `- [${c.source} | ${c.location}] ${c.excerpt}`
+          ),
+        ].join("\n");
+        res.writeHead(200, {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${snap.job.id}-po-memo.txt"`,
+        });
+        res.end(memo);
         return;
       }
 
